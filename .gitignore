@@ -1,0 +1,25 @@
+# Входные файлы пользователя
+*.fb2
+*.epub
+*.txt
+voice_sample.wav
+!configs/*_example.*
+
+# Рабочие папки и кэш
+work_*/
+audiobook_output/
+__pycache__/
+*.pyc
+
+# Модели и большие файлы
+*.safetensors
+*.bin
+*.pt
+*.mp3
+!samples/*.mp3
+
+# IDE и ОС
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
