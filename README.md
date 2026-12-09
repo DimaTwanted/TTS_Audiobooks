@@ -1,4 +1,17 @@
-# TTS_Audiobooks  
+<h1 align="center">🎧 TTS Audiobooks</h1>  
+
+<p align="center">
+  <strong>Автоматизированный пайплайн создания аудиокниг из FB2/EPUB<br>
+  с ASR-контролем качества и клонированием голоса на базе Qwen3-TTS</strong>
+</p>  
+
+<p align="center">
+  <a href="#-быстрый-старт"><img src="https://img.shields.io/badge/🚀_Быстрый_старт-blue?style=for-the-badge" alt="Quick Start"></a>
+  <a href="samples/"><img src="https://img.shields.io/badge/🎵_Демо_семплы-orange?style=for-the-badge" alt="Demo Samples"></a>
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/CUDA-12.4-76B900?style=for-the-badge&logo=nvidia&logoColor=white" alt="CUDA">
+</p>  
+
 ### **Структура проекта**  
 ```
 audiobook_maker/  
