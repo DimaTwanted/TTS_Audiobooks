@@ -1,6 +1,8 @@
 # TTS_Audiobooks  
+
   
-#audiobook_maker/  
+### **Структура проекта**  
+audiobook_maker/  
 │  
 ├── config.py              # настройки  
 ├── text_prep.py           # парсинг FB2/EPUB/TXT, нормализация (Ollama), нарезка, ударения/ё  
