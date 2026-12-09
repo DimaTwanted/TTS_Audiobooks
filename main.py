@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 import shutil
+import time
 
 import ollama
 import torch
@@ -88,6 +89,35 @@ def _ollama_available() -> bool:
         return False
 
 
+# ---------- Прогресс / ETA ----------
+def _fmt_dur(seconds: float) -> str:
+    seconds = int(max(0, seconds))
+    h, rem = divmod(seconds, 3600)
+    m, s = divmod(rem, 60)
+    if h:
+        return f"{h} ч {m:02d} мин"
+    if m:
+        return f"{m} мин {s:02d} с"
+    return f"{s} с"
+
+
+def _scan_progress(chapters, chunks_dir):
+    """Считает общее число кусков, сколько уже на диске, и первый незавершённый (глава, кусок)."""
+    total = 0
+    done = 0
+    resume = None
+    for ch_idx, ch in enumerate(chapters, 1):
+        n = len(ch["chunks"])
+        total += n
+        for c_idx in range(n):
+            wav = os.path.join(chunks_dir, f"ch{ch_idx:03d}_part{c_idx:04d}.wav")
+            if os.path.exists(wav) and os.path.getsize(wav) > 1000:
+                done += 1
+            elif resume is None:
+                resume = (ch_idx, c_idx + 1)   # 1-based для лога
+    return total, done, resume
+
+
 # ---------- main ----------
 def main():
     _check_env()
@@ -137,17 +167,30 @@ def main():
     risk_words = quality.load_risk_words(config.RISK_WORDS_FILE)
     print(f"Словарь риска: {len(risk_words)} форм.")
 
-    # 2. Модель + адаптер
-    model = tts_utils.load_model()
-    if config.USE_STRESS and config.STRESS_ADAPTER_DIR:
-        n = tts_utils.merge_stress_adapter(model, config.STRESS_ADAPTER_DIR, config.STRESS_LORA_BETA)
-        print(f"Адаптер ударений влит: {n} матриц (beta={config.STRESS_LORA_BETA}).")
-    elif config.USE_STRESS and "stress" not in config.TTS_MODEL_ID.lower():
-        print("ВНИМАНИЕ: USE_STRESS=True, но модель без адаптера — знаки будут игнорироваться.")
-    voice_prompt = model.create_voice_clone_prompt(ref_audio=config.REF_AUDIO, ref_text=config.REF_TEXT)
+    # Точка возобновления и стартовый прогресс
+    total_chunks, done_chunks, resume = _scan_progress(chapters, chunks_dir)
+    if resume is not None:
+        print(f"Возобновляю с главы {resume[0]}, кусок {resume[1]} "
+              f"(готово {done_chunks}/{total_chunks} кусков).")
+    else:
+        print(f"Все {total_chunks} кусков уже озвучены — перехожу к кодированию.")
+
+    # 2. Модель + адаптер (грузим только если есть что синтезировать)
+    model = None
+    voice_prompt = None
+    if resume is not None:
+        model = tts_utils.load_model()
+        if config.USE_STRESS and config.STRESS_ADAPTER_DIR:
+            n = tts_utils.merge_stress_adapter(model, config.STRESS_ADAPTER_DIR, config.STRESS_LORA_BETA)
+            print(f"Адаптер ударений влит: {n} матриц (beta={config.STRESS_LORA_BETA}).")
+        elif config.USE_STRESS and "stress" not in config.TTS_MODEL_ID.lower():
+            print("ВНИМАНИЕ: USE_STRESS=True, но модель без адаптера — знаки будут игнорироваться.")
+        voice_prompt = model.create_voice_clone_prompt(ref_audio=config.REF_AUDIO, ref_text=config.REF_TEXT)
 
     # 3. Озвучка (генерация + ASR-контроль + повторы живут в quality)
     completed = []
+    synth_count = 0
+    synth_time = 0.0
     for ch_idx, ch in enumerate(chapters, 1):
         if not ch["chunks"]:
             print(f"[{ch_idx}/{len(chapters)}] «{ch['title']}» пуста — пропускаю.")
@@ -163,7 +206,16 @@ def main():
             out_wav = wav_files[c_idx]
             if os.path.exists(out_wav) and os.path.getsize(out_wav) > 1000:
                 continue
+            t0 = time.perf_counter()
             quality.synthesize_checked(model, voice_prompt, txt, out_wav, risk_words, review_log)
+            dt = time.perf_counter() - t0
+            synth_count += 1
+            synth_time += dt
+            done_chunks += 1
+            remaining = total_chunks - done_chunks
+            if synth_count > 0 and remaining > 0:
+                eta = synth_time / synth_count * remaining
+                tqdm.write(f"Озвучено {done_chunks}/{total_chunks} кусков, осталось ~{_fmt_dur(eta)}")
         audio_utils.merge_wavs_to_mp3(wav_files, chapter_mp3, title=title,
                                       artist=book_meta["author"], album=book_meta["title"], track=ch_idx)
 
@@ -186,6 +238,9 @@ def main():
     n = quality.count_review(review_log)
     if n:
         print(f"Требуют прослушивания: {n} кусков -> {review_log}")
+    if synth_count:
+        print(f"Синтезировано за этот запуск: {synth_count} кусков за {_fmt_dur(synth_time)} "
+              f"(в среднем {synth_time / synth_count:.1f} с/кусок).")
     print(f"Готово! Файлы сохранены в {out_dir}")
 
 
