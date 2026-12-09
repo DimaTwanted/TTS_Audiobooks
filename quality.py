@@ -138,17 +138,57 @@ def transcribe(path: str) -> str:
 
 
 # ---------- Проверка звука и синтез с контролем ----------
+# def audio_broken(audio, sr, text) -> bool:
+#     if audio.size == 0:
+#         return True
+#     rms = float(np.sqrt(np.mean(np.square(audio.astype(np.float64)))))
+#     peak = float(np.max(np.abs(audio)))
+#     if rms < 1e-4 and peak < 1e-3:                 # почти тишина
+#         return True
+#     if audio.size / sr < 0.35 and len(text) > 15:  # ранний EOS
+#         return True
+#     return False
+
 def audio_broken(audio, sr, text) -> bool:
     if audio.size == 0:
         return True
+    
+    # Проверка тишины
     rms = float(np.sqrt(np.mean(np.square(audio.astype(np.float64)))))
     peak = float(np.max(np.abs(audio)))
-    if rms < 1e-4 and peak < 1e-3:                 # почти тишина
+    if rms < 1e-4 and peak < 1e-3:
         return True
-    if audio.size / sr < 0.35 and len(text) > 15:  # ранний EOS
+    
+    # Проверка раннего обрыва (короткий текст)
+    plain_len = len(text.replace("\u0301", ""))
+    if audio.size / sr < 0.5 and plain_len > 10:
         return True
+    
+    # Проверка резкого начала (амплитуда в первых 0.1 сек слишком низкая)
+    start_samples = int(sr * 0.1)
+    if audio.size > start_samples:
+        start_rms = float(np.sqrt(np.mean(np.square(audio[:start_samples].astype(np.float64)))))
+        if start_rms < 0.01 and peak > 0.1:
+            return True  # Начало тихое, потом громко — вероятно, обрыв
+    
+    # Проверка резкого конца
+    end_samples = int(sr * 0.1)
+    if audio.size > end_samples:
+        end_rms = float(np.sqrt(np.mean(np.square(audio[-end_samples:].astype(np.float64)))))
+        if end_rms < 0.01 and peak > 0.1:
+            return True  # Конец тихий — вероятно, оборвалось
+    
     return False
 
+def add_silence_to_start(wav_path: str, silence_sec: float = 0.7):
+    """Добавляет тишину в начало WAV-файла."""
+    import soundfile as sf
+    import numpy as np
+    
+    audio, sr = sf.read(wav_path)
+    silence = np.zeros(int(sr * silence_sec), dtype=audio.dtype)
+    audio_with_silence = np.concatenate([silence, audio])
+    sf.write(wav_path, audio_with_silence, sr)
 
 def synthesize_checked(model, voice_prompt, txt: str, out_wav: str, risk_words: set, review_log: str):
     """Генерация куска с повторами: обрыв/тишина -> новый seed; ASR-неузнавание -> снятие знака (кроме риска)."""
@@ -189,11 +229,14 @@ def synthesize_checked(model, voice_prompt, txt: str, out_wav: str, risk_words: 
                     else:
                         current_text = strip_marks_except_risk(current_text, risk_words)
             except Exception as e:
+                import traceback        # ВРЕМЕННО: показать полный стек
+                traceback.print_exc()   # ВРЕМЕННО: показать полный стек
                 last_err = e
                 time.sleep(2 * (attempt + 1))
         if best is not None:
             sf.write(tmp, best[1], int(best[2]))
             os.replace(tmp, out_wav)
+            add_silence_to_start(out_wav, silence_sec=0.7)  #Добавление тишины в начале главы
             print(f"  ! подозрительный кусок (score={best[0]:.2f}), оставлен лучший дубль: {txt[:40]}…")
             log_review(review_log, out_wav, txt, best[3], best[0])
             return
