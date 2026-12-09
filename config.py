@@ -1,6 +1,6 @@
 # ================= НАСТРОЙКИ =================
 INPUT_BOOK = "book.fb2"              # .fb2, .epub, .txt
-OUTPUT_DIR = "audiobook_output"      # корневая папка; каждая книга gets свою подпапку
+OUTPUT_DIR = "audiobook_output"      # корневая папка; каждая книга создает свою подпапку
 MAKE_M4B = True
 MAX_CHARS = 350                      # жёсткий лимит длины куска озвучки
 
