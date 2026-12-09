@@ -34,4 +34,156 @@ audiobook_maker/
         ├── 002_Глава_2.mp3  
         ├── …  
         └── <Название>.m4b  
+```  
+## Установка ###
+
+### Что и куда будет качаться (и как перехватить)
+
+| Компонент | Куда лезет по умолчанию | Чем перехватить |
+|---|---|---|
+| Модели Qwen3-TTS (~4 ГБ) | `C:\Users\<ты>\.cache\huggingface` | `HF_HOME` [[14]] |
+| faster-whisper (~1.5–3 ГБ) | тот же HF-кэш [[19]] | `HF_HOME` или `download_root` |
+| Ollama + qwen2.5:7b (~5 ГБ) | `C:\Users\<ты>\.ollama\models` | `OLLAMA_MODELS` [[1]] |
+| pip-кэш (~2–3 ГБ на torch) | `C:\Users\<ты>\AppData\Local\pip` | `PIP_CACHE_DIR` |
+| RUAccent модели | папка внутри пакета ruaccent | ставим пакет/venv на D: |
+| WAV/MP3/M4B книги | текущая папка запуска | запускаем с D: |
+
+### Шаг 1. Папки на D:
+
+Открой PowerShell и создай структуру:
+
+```powershell
+mkdir D:\AI
+mkdir D:\AI\hf_cache
+mkdir D:\AI\ollama_models
+mkdir D:\AI\pip_cache
+mkdir D:\AI\tmp
+mkdir D:\TTS_Audiobooks
 ```
+
+### Шаг 2. Переменные окружения (главный шаг)
+
+PowerShell **от обычного пользователя** (не админ — переменные пользовательские):
+
+```powershell
+[Environment]::SetEnvironmentVariable("HF_HOME", "D:\AI\hf_cache", "User")
+[Environment]::SetEnvironmentVariable("OLLAMA_MODELS", "D:\AI\ollama_models", "User")
+[Environment]::SetEnvironmentVariable("PIP_CACHE_DIR", "D:\AI\pip_cache", "User")
+[Environment]::SetEnvironmentVariable("TMP", "D:\AI\tmp", "User")
+[Environment]::SetEnvironmentVariable("TEMP", "D:\AI\tmp", "User")
+```
+
+`HF_HOME` перенаправляет весь кэш Hugging Face — и Qwen3-TTS, и faster-whisper, который качает модели именно туда [[11]]. `OLLAMA_MODELS` — официальная переменная Ollama для смены папки моделей [[1]]. `TMP/TEMP` важны: pip при установке torch распаковывает гигабайты во временную папку, и без этого C: может переполниться прямо во время установки.
+
+**После этого закрой ВСЕ окна терминала и открой заново** — переменные подхватываются только новыми процессами. Если Ollama уже была установлена и висит в трее — выйди из неё полностью (иконка в трее → Quit) и запусти снова, иначе сервер продолжит писать в старую папку [[4]].
+
+Проверка в новом окне:
+
+```powershell
+echo $env:HF_HOME
+echo $env:OLLAMA_MODELS
+```
+
+Если уже что-то скачалось на C: — просто перенеси: содержимое `C:\Users\<ты>\.cache\huggingface` → `D:\AI\hf_cache`, а `C:\Users\<ты>\.ollama\models` → `D:\AI\ollama_models`, потом удали старые папки.
+
+## Шаг 3. Python и venv на D:
+
+Если Python ещё не стоит — при установке с python.org выбери «Customize installation» и путь `D:\Python312` (нужен Python 3.10+, лучше 3.11/3.12). Если уже стоит на C: — не страшно, сам интерпретатор весит ~100 МБ, тяжёлые пакеты уйдут в venv на D:.
+
+```powershell
+cd D:\TTS_Audiobooks
+python -m venv D:\TTS_Audiobooks\.venv
+D:\TTS_Audiobooks\.venv\Scripts\Activate.ps1
+```
+
+Если PowerShell ругается на политику выполнения:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+Весь venv (включая torch ~3 ГБ и ruaccent с его моделями) будет лежать на D:.
+
+### Шаг 4. PyTorch с CUDA и зависимости
+
+В активированном venv:
+
+```powershell
+pip install torch --index-url https://download.pytorch.org/whl/cu124
+pip install numpy soundfile tqdm beautifulsoup4 lxml EbookLib ollama ruaccent faster-whisper safetensors
+pip install qwen-tts
+```
+
+Для RTX 3080 подойдёт сборка cu121/cu124 — бери актуальную с pytorch.org. Проверка:
+
+```powershell
+python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
+```
+
+Должно вывести `True NVIDIA GeForce RTX 3080`.
+
+### Шаг 5. FFmpeg на D:
+
+Скачай сборку (например, с gyan.dev), распакуй в `D:\AI\ffmpeg` и добавь `D:\AI\ffmpeg\bin` в PATH пользователя:
+
+```powershell
+[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path","User") + ";D:\AI\ffmpeg\bin", "User")
+```
+
+Новый терминал → `ffmpeg -version` должен работать.
+
+### Шаг 6. Ollama
+
+Установщик Ollama сам по себе небольшой, но если хочешь и программу на D: — у инсталлятора есть флаг:
+
+```powershell
+.\OllamaSetup.exe /DIR="D:\AI\Ollama"
+```
+
+Модели всё равно определяет `OLLAMA_MODELS`, так что даже установка по умолчанию + переменная = модели на D: [[1]]. После запуска (с новыми переменными!):
+
+```powershell
+ollama pull qwen2.5:7b
+ollama list
+```
+
+Проверь, что `D:\AI\ollama_models\blobs` наполняется, а `C:\Users\<ты>\.ollama\models` — нет.
+
+### Шаг 7. Проект и запуск
+
+```powershell
+cd D:\TTS_Audiobooks
+git clone https://github.com/DimaTwanted/TTS_Audiobooks.git .
+```
+
+Положи сюда `book.fb2` и `voice_sample.wav`, поправь `config.py` (обязательно `REF_TEXT`!). Все рабочие папки — `work_<hash>/`, `audiobook_output/` — создаются **относительно текущей директории**, поэтому запускай всегда из `D:\TTS_Audiobooks`:
+
+```powershell
+cd D:\TTS_Audiobooks
+.\.venv\Scripts\Activate.ps1
+python main.py
+```
+
+При первом запуске модели Qwen3-TTS и Whisper скачаются в `D:\AI\hf_cache` — следи, что C: не растёт.
+
+### Бонус: страховка прямо в коде
+
+Чтобы проект не зависел от того, настроены ли переменные на конкретной машине, можно добавить в самое начало `main.py` (до импортов torch/quality):
+
+```python
+import os
+os.environ.setdefault("HF_HOME", r"D:\AI\hf_cache")
+```
+
+`setdefault` не переопределит переменную, если она уже задана в системе. Но для Ollama это не сработает — сервер читает `OLLAMA_MODELS` при своём старте, а не из твоего процесса, так что переменная из шага 2 обязательна [[7]].
+
+### Контрольный список
+
+- [ ] `HF_HOME`, `OLLAMA_MODELS`, `PIP_CACHE_DIR`, `TMP/TEMP` заданы, терминалы перезапущены
+- [ ] Ollama перезапущена из трея, `ollama pull` кладёт блобы на D:
+- [ ] venv на D:, `torch.cuda.is_available() == True`
+- [ ] ffmpeg в PATH
+- [ ] запуск `python main.py` из `D:\TTS_Audiobooks`
+- [ ] после первого куска проверить: `D:\AI\hf_cache` растёт, C: — нет
+
+Единственное, что останется на C: — сам Python (~100 МБ, если не переустанавливал), Ollama-клиент (~сотни МБ, если без `/DIR`) и системные CUDA-библиотеки внутри torch уже в venv на D:.
