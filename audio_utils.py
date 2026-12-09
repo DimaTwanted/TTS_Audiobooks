@@ -4,6 +4,7 @@ import subprocess
 import tempfile
 
 import soundfile as sf
+import numpy as np
 
 import config
 
@@ -62,6 +63,12 @@ def merge_wavs_to_mp3(chunk_files, output_mp3, title=None, artist=None, album=No
     """WAV -> MP3 с ID3-тегами и выравниванием громкости. Атомарная запись."""
     if not chunk_files:
         raise ValueError("Пустой список WAV-фрагментов.")
+    # Добавляем тишину в начало первого чанка
+    first_wav = chunk_files[0]
+    audio, sr = sf.read(first_wav)
+    silence = np.zeros(int(sr * 0.8))  # 0.8 сек тишины
+    audio_with_silence = np.concatenate([silence, audio])
+    sf.write(first_wav, audio_with_silence, sr)
     out_dir = os.path.dirname(os.path.abspath(output_mp3))
     list_file = _write_temp_file([_ffconcat_line(w) for w in chunk_files], out_dir, ".ffconcat")
     tmp_mp3 = output_mp3 + ".tmp"
