@@ -120,9 +120,11 @@ def _scan_progress(chapters, chunks_dir):
 
 # ---------- main ----------
 def main():
+    os.makedirs("work", exist_ok=True)
     _check_env()
     fp = _fingerprint()
-    work_dir = f"work_{fp}"
+    #work_dir = f"work_{fp}"
+    work_dir = os.path.join("work", f"work_{fp}")
     chunks_dir = os.path.join(work_dir, "chunks")
     cache_file = os.path.join(work_dir, "chapters_cache.json")
     review_log = os.path.join(work_dir, "review_log.jsonl")
