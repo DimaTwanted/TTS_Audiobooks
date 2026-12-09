@@ -1,7 +1,6 @@
 # TTS_Audiobooks  
-
-  
 ### **Структура проекта**  
+```
 audiobook_maker/  
 │  
 ├── config.py              # настройки  
@@ -35,3 +34,4 @@ audiobook_maker/
         ├── 002_Глава_2.mp3  
         ├── …  
         └── <Название>.m4b  
+```
