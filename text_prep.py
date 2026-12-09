@@ -35,10 +35,11 @@ _SENTENCE_RE = re.compile(
 )
 
 # ---------- Ударения ----------
-_ACUTE = "́"
+# U+0301 записан escape-ом: сам символ невидим и легко теряется при копировании.
+_ACUTE = "\u0301"
 _RU_VOWELS = "аеёиоуыэюяАЕЁИОУЫЭЮЯ"
 _MARK_VOWELS = "аеиоуыэюяАЕИОУЫЭЮЯ"          # без ё: ё ударна сама
-_WORD_RE = re.compile(r"[А-Яа-яЁё́]+(?:-[А-Яа-яЁё́]+)*")
+_WORD_RE = re.compile(r"[А-Яа-яЁё\u0301]+(?:-[А-Яа-яЁё\u0301]+)*")
 _PARTICLES = {"ка", "то", "нибудь", "либо", "таки", "де", "с", "кась"}
 
 
@@ -177,6 +178,7 @@ def extract_cover(file_path: str, output_dir: str) -> str | None:
 
 
 def _fb2_own_blocks(sec: Tag) -> list:
+    """Текстовые блоки контейнера БЕЗ вложенных секций (стихи собираются по строфам)."""
     blocks = []
     for child in sec.children:
         if not isinstance(child, Tag) or child.name in ("section", "title", "empty-line"):
@@ -224,12 +226,26 @@ def extract_chapters(file_path: str) -> list:
         with open(file_path, "rb") as f:
             soup = BeautifulSoup(f.read(), "xml")
         bodies = soup.find_all("body")
-        main_body = next((b for b in bodies if not b.get("name")), bodies[0] if bodies else soup)
-        for tag in main_body.find_all(["a", "binary", "stylesheet"]):
-            tag.decompose()
-        counter = [0]
-        for sec in main_body.find_all("section", recursive=False):
-            _fb2_walk(sec, chapters, counter)
+        main_body = next((b for b in bodies if not b.get("name")), bodies[0] if bodies else None)
+
+        # Нет <body> — файл повреждён/не FB2. Оставим chapters пустым, сработает защита в main.
+        if main_body is not None:
+            for tag in main_body.find_all(["a", "binary", "stylesheet"]):
+                tag.decompose()
+
+            counter = [0]
+            sections = main_body.find_all("section", recursive=False)
+            for sec in sections:
+                _fb2_walk(sec, chapters, counter)
+
+            # FB2 без <section>: текст лежит прямо в <body> — собираем как одну главу «Книга».
+            # Если секции есть, сюда попадёт пролог/эпиграф уровня body — он идёт первым.
+            body_blocks = _fb2_own_blocks(main_body)
+            if body_blocks:
+                chapters.insert(0, {
+                    "title": "Вступление" if sections else "Книга",
+                    "text": "\n".join(body_blocks),
+                })
     elif ext == ".epub":
         book = epub.read_epub(file_path)
         idx = 1
