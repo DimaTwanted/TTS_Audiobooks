@@ -306,12 +306,54 @@ def _hard_split(sentence: str, max_chars: int) -> list:
     return parts
 
 
+# def split_into_chunks(text: str, max_chars: int) -> list:
+#     chunks, current = [], ""
+#     for paragraph in text.splitlines():
+#         paragraph = paragraph.strip()
+#         if not paragraph:
+#             continue
+#         for sentence in _SENTENCE_RE.split(paragraph):
+#             sentence = sentence.strip()
+#             if not sentence:
+#                 continue
+#             for piece in _hard_split(sentence, max_chars):
+#                 if current and len(current) + 1 + len(piece) > max_chars:
+#                     chunks.append(current)
+#                     current = ""
+#                 current = f"{current} {piece}" if current else piece
+#         if current:
+#             chunks.append(current)
+#             current = ""
+#     return chunks
+
+# def split_into_chunks(text: str, max_chars: int) -> list:
+#     chunks, current = [], ""
+#     for paragraph in text.splitlines():
+#         paragraph = paragraph.strip()
+#         if not paragraph:
+#             continue
+#         for sentence in _SENTENCE_RE.split(paragraph):
+#             sentence = sentence.strip()
+#             if not sentence:
+#                 continue
+#             # Добавляем паузу после точки (0.3 сек = три пробела)
+#             if sentence.endswith(('.', '!', '?')):
+#                 sentence = sentence + "   "
+#             for piece in _hard_split(sentence, max_chars):
+#                 if current and len(current) + 1 + len(piece) > max_chars:
+#                     chunks.append(current)
+#                     current = ""
+#                 current = f"{current} {piece}" if current else piece
+#         if current:
+#             chunks.append(current)
+#             current = ""
+#     return chunks
+
 def split_into_chunks(text: str, max_chars: int) -> list:
     chunks, current = [], ""
-    for paragraph in text.splitlines():
-        paragraph = paragraph.strip()
-        if not paragraph:
-            continue
+    paragraphs = [p.strip() for p in text.splitlines() if p.strip()]
+    
+    for para_idx, paragraph in enumerate(paragraphs):
         for sentence in _SENTENCE_RE.split(paragraph):
             sentence = sentence.strip()
             if not sentence:
@@ -321,11 +363,36 @@ def split_into_chunks(text: str, max_chars: int) -> list:
                     chunks.append(current)
                     current = ""
                 current = f"{current} {piece}" if current else piece
-        if current:
+        
+        # После каждого абзаца (кроме последнего) добавляем паузу
+        if para_idx < len(paragraphs) - 1 and current:
             chunks.append(current)
             current = ""
+    
+    if current:
+        chunks.append(current)
+    
     return chunks
 
+def normalize_punctuation(text: str) -> str:
+    """Убирает лишние пробелы и нормализует паузы."""
+    # Убираем пробелы перед знаками препинания
+    text = re.sub(r'\s+([.,!?;:])', r'\1', text)
+    # Убираем множественные пробелы
+    text = re.sub(r'\s+', ' ', text)
+    # Убираем пробелы после открывающих кавычек/скобок
+    text = re.sub(r'([«"(])\s+', r'\1', text)
+    # Убираем пробелы перед закрывающими кавычками/скобками
+    text = re.sub(r'\s+([»")])', r'\1', text)
+    """Добавляет паузы для знаков препинания."""
+    # Троеточие = длинная пауза (3 пробела)
+    text = text.replace("...", "   ")
+    # Тире с пробелами = средняя пауза (2 пробела)
+    text = re.sub(r'\s*—\s*', '  ', text)
+    # Точка с запятой = средняя пауза
+    text = text.replace(";", "  ")
+    # Запятая = короткая пауза (1 пробел, но модель и так делает)
+    return text.strip()
 
 def normalize_with_llm(text: str) -> str:
     if not _NORM_TRIGGER.search(text):
@@ -363,7 +430,7 @@ def prepare_all_chapters(raw_chapters, use_llm=None, use_yo=None, use_stress=Non
     prepared = []
     for ch in tqdm(raw_chapters, desc="Подготовка глав"):
         norm_chunks = []
-        for chunk in split_into_chunks(ch["text"], config.MAX_CHARS):
+        for chunk in split_into_chunks(normalize_punctuation(ch["text"]), config.MAX_CHARS):
             txt = normalize_with_llm(chunk) if use_llm else chunk
             if accentizer:
                 if use_stress:
