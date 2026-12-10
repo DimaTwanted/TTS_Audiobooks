@@ -8,8 +8,8 @@ import numpy as np
 import soundfile as sf
 import torch
 
-import config
-from text_prep import _ACUTE, _WORD_RE
+from . import config
+from .text_prep import _ACUTE, _WORD_RE
 
 _ASR_WORD_RE = re.compile(r"[А-Яа-яЁё́]+")
 
