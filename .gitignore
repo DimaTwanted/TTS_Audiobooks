@@ -1,25 +1,40 @@
-# Входные файлы пользователя
-*.fb2
-*.epub
-*.txt
-voice_sample.wav
-!configs/*_example.*
-
-# Рабочие папки и кэш
+# --- Рабочие данные и результат ---
 work_*/
 audiobook_output/
-__pycache__/
-*.pyc
 
-# Модели и большие файлы
-*.safetensors
-*.bin
-*.pt
+# --- Входные материалы ---
+*.fb2
+*.epub
+*.wav
 *.mp3
-!samples/*.mp3
+*.m4b
+*.txt
+!requirements.txt
+!tests/data/**
 
-# IDE и ОС
+# --- Модели и адаптеры ---
+ru_stress_cf/
+*.safetensors
+*.gguf
+*.onnx
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# --- Локальные настройки и приватные данные ---
+config.toml
+.env
+
+# --- ОС и редакторы ---
+Thumbs.db
+Desktop.ini
 .vscode/
 .idea/
-.DS_Store
-Thumbs.db
