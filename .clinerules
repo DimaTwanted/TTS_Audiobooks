@@ -1,0 +1,5 @@
+# Project guidelines for Cline
+
+1. Language: use English for all communication, code comments, and Git commit messages.
+2. Documentation: after any code changes, make sure `README.md` is up to date and mark completed tasks in `TODO.md`.
+3. Git: always request confirmation before performing a `git push`.
