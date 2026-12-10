@@ -164,7 +164,7 @@ def main():
     if not any(ch["chunks"] for ch in chapters):
         raise SystemExit("Все главы пусты после подготовки.")
 
-    risk_words = quality.load_risk_words(config.RISK_WORDS_FILE)
+    risk_words = quality.load_risk_words()
     print(f"Словарь риска: {len(risk_words)} форм.")
 
     # Точка возобновления и стартовый прогресс
