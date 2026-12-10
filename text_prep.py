@@ -10,7 +10,7 @@ import ollama
 from ruaccent import RUAccent
 from tqdm import tqdm
 
-import config
+from . import config
 
 warnings.filterwarnings("ignore", category=UserWarning, module="ebooklib")
 
