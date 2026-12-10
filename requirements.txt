@@ -1,14 +1,1 @@
-# Тяжёлое ставится ОТДЕЛЬНО — см. README:
-#   torch     — CUDA-сборка: pip install torch --index-url https://download.pytorch.org/whl/cu124
-#   qwen-tts  — по инструкции официального репозитория Qwen3-TTS
-
-numpy
-soundfile
-tqdm
-beautifulsoup4
-lxml
-EbookLib
-ollama
-ruaccent
-faster-whisper
-safetensors
+-e
