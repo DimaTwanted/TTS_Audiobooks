@@ -3,7 +3,7 @@ import os
 import torch
 from qwen_tts import Qwen3TTSModel
 
-import config
+from . import config
 
 
 def load_model():
