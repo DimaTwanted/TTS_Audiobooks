@@ -3,16 +3,14 @@ import json
 import os
 import shutil
 import time
+import sys
+import traceback
 
 import ollama
 import torch
 from tqdm import tqdm
 
-import audio_utils
-import config
-import quality
-import text_prep
-import tts_utils
+from . import audio_utils, config, quality, text_prep, tts_utils
 
 
 # ---------- Кэш / окружение ----------
@@ -247,4 +245,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(run())
