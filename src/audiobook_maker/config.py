@@ -38,7 +38,7 @@ ASR_DEVICE = "cpu"                   # "cuda" только если есть с�
 ASR_COMPUTE = "int8"
 ASR_THRESHOLD = 0.85                 # порог пословного совпадения (0..1)
 ASR_MAX_TRIES = 5                    # было 3
-RISK_WORDS_FILE = "risk_words.txt"   # доп. слова риска, по одному на строку (необязательно)
+#RISK_WORDS_FILE = "configs/risk_words.txt"   # доп. слова риска, по одному на строку (необязательно)
 
 # Громкость (EBU R128)
 NORMALIZE_LOUDNESS = True
