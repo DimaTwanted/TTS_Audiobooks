@@ -6,7 +6,7 @@ import tempfile
 import soundfile as sf
 import numpy as np
 
-import config
+from . import config
 
 
 def sanitize_filename(name: str) -> str:
