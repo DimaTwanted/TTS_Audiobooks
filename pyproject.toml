@@ -1,0 +1,30 @@
+ [build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "audiobook-maker"
+description = "Локальная озвучка FB2/EPUB/TXT в MP3-главы и M4B через Qwen3-TTS"
+dynamic = ["version"]
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "soundfile",
+    "tqdm",
+    "beautifulsoup4",
+    "lxml",
+    "EbookLib",
+    "ollama",
+    "ruaccent",
+    "faster-whisper",
+    "safetensors",
+]
+
+[project.scripts]
+audiobook = "audiobook_maker.main:run"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.dynamic]
+version = { attr = "audiobook_maker.__version__" }
